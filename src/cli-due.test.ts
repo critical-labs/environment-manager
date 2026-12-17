@@ -21,6 +21,11 @@ secrets:
     rotationIntervalDays: 90
     onePassword: { itemId: "item", field: "manual_key" }
     environments: [production]
+  - name: deploy-pat
+    type: github-pat
+    rotationIntervalDays: 30
+    onePassword: { itemId: "item", field: "deploy_pat" }
+    environments: [production]
 `
 
 function run(cwd: string, args: string[]): { code: number; out: string } {
@@ -76,6 +81,19 @@ describe('rotate --due and record', () => {
     const { out } = run(repo, ['rotate', 'production', '--due'])
     expect(out).toContain('manual-key')
     expect(out).not.toMatch(/due in production:.*manual-key/)
+  })
+
+  it('never selects github-pat secrets, which it cannot rotate, but warns that they are stale', () => {
+    writeFileSync(join(repo, 'state.json'), JSON.stringify({
+      lastRotated: { 'production/session-secret': new Date().toISOString() },
+    }))
+    // Nothing else is due, so an overdue deploy-pat is the only candidate: a
+    // scheduled run must still exit 0 with nothing to do, not fail on it.
+    const { code, out } = run(repo, ['rotate', 'production', '--due', '--apply', '--yes'])
+    expect(code).toBe(0)
+    expect(out).toContain('nothing due for rotation in production')
+    expect(out).toMatch(/! deploy-pat: never rotated/)
+    expect(out).not.toContain('FAILED')
   })
 
   it('record restarts the clock for that environment only', () => {

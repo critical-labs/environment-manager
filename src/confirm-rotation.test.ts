@@ -8,7 +8,7 @@ import {
   planRotation,
   type ConfirmIO,
 } from './confirm-rotation.js'
-import { rotateSecret, rotatesSecret } from './rotate.js'
+import { rotateSecret, rotatesSecret, rotatesUnattended } from './rotate.js'
 import type { Adapters, DatabaseRotationConfig, SecretRotationConfig } from './types.js'
 
 const main: DatabaseRotationConfig = {
@@ -84,6 +84,22 @@ describe('rotatesSecret', () => {
 
   it('is true for a type whose rotation then fails: it is attempted, not skipped', () => {
     expect(rotatesSecret(secret('deploy-key', { type: 'github-pat' }), 'production')).toBe(true)
+  })
+})
+
+describe('rotatesUnattended', () => {
+  it('agrees with rotatesSecret for every type the tool can rotate', () => {
+    for (const type of ['random', 'idp-client', 'op-service-account', 'external'] as const) {
+      const candidate = secret(type, { type })
+      expect(rotatesUnattended(candidate, 'production')).toBe(rotatesSecret(candidate, 'production'))
+      expect(rotatesUnattended(candidate, 'preview')).toBe(false)
+    }
+  })
+
+  it('is false for a github-pat, which only a person can rotate, even where rotatesSecret attempts it', () => {
+    const pat = secret('deploy-key', { type: 'github-pat' })
+    expect(rotatesSecret(pat, 'production')).toBe(true)
+    expect(rotatesUnattended(pat, 'production')).toBe(false)
   })
 })
 

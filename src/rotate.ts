@@ -58,11 +58,23 @@ export async function rotateDatabase(
 /**
  * Whether `rotateSecret` acts on this secret in `env`, where it otherwise
  * leaves it out or reports it as skipped: the secret lists the environment,
- * is not `external` and does not set `skipRotation`. `rotate --due` and the
- * list `rotate --apply` shows before it asks count only these.
+ * is not `external` and does not set `skipRotation`. The list `rotate --apply`
+ * shows before it asks counts only these; `rotate --due` narrows them further
+ * with `rotatesUnattended`.
  */
 export function rotatesSecret(secret: SecretRotationConfig, env: string): boolean {
   return secret.environments.includes(env) && secret.type !== 'external' && !secret.skipRotation
+}
+
+/**
+ * Whether `rotate --due` may select this secret: `rotatesSecret` says so, and
+ * the tool can make its value. A `github-pat` is attempted when a run selects
+ * it, so that the run says how to rotate it by hand, but no scheduled run can
+ * do that: left in, an overdue one failed every daily run until someone ran
+ * `record`. Its overdue warning stays, and `record` restarts its clock.
+ */
+export function rotatesUnattended(secret: SecretRotationConfig, env: string): boolean {
+  return rotatesSecret(secret, env) && secret.type !== 'github-pat'
 }
 
 /** What `rotateSecret` may be told about an `op-service-account` secret. Other types ignore it. */
