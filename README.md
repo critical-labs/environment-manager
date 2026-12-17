@@ -159,7 +159,7 @@ Change `type` to tell the tool how to make a new value:
 | `idp-client` | Generates a new OIDC client secret; see [OIDC client secrets](#oidc-client-secrets). |
 | `op-service-account` | Creates a new 1Password service account token; see [1Password service account tokens](#1password-service-account-tokens). Needs a signed-in person. |
 | `external` | Nothing. You rotate it by hand; the tool still syncs and verifies it. |
-| `github-pat` | Nothing. GitHub has no API for creating fine-grained tokens. |
+| `github-pat` | Nothing. GitHub has no API for creating fine-grained tokens. Selected by name, `rotate --apply` fails and says how to rotate it by hand; `rotate --due` leaves it out. |
 
 ```yaml
 secrets:
@@ -197,7 +197,7 @@ Only `y` or `Y` goes ahead. Any other answer, `yes` and Enter alone included, ro
 
 A rotation writes the new value to 1Password first, then pushes the secrets it rotated to GitHub and updates any OIDC databases, so they change in the same step. A rotated `op-service-account` token is also written to its Claude Code settings file when the entry names one, except in a scheduled run. [Claude Code MCP servers](#claude-code-mcp-servers) are only updated by `sync --apply`. Anything else that reads the secret, such as a `.env` file on a server, picks up the new value the next time you render it. For a database password that cannot wait: see [Neon databases](#neon-databases).
 
-`rotationIntervalDays` says how often a secret or a database password should change. `rotate --due` rotates only the secrets and databases that are overdue. Combined with `--secret`, `--service` or `--mode`, it rotates what is both selected and overdue: `rotate production --due --secret session-secret` reports "nothing due" when that secret is not yet due, even if a database is. For secrets you rotate by hand, run `npx environment-manager record production deploy-key` afterwards to restart the clock; `sync` and `rotate` warn about any that are overdue. After those warnings they list the 1Password service accounts that a rotation replaced and that are still valid; see [Superseded accounts](#superseded-accounts).
+`rotationIntervalDays` says how often a secret or a database password should change. `rotate --due` rotates only the secrets and databases that are overdue, and never an `external` or `github-pat` secret, which the tool cannot rotate: a scheduled run that attempted one would fail every day. Combined with `--secret`, `--service` or `--mode`, it rotates what is both selected and overdue: `rotate production --due --secret session-secret` reports "nothing due" when that secret is not yet due, even if a database is. For secrets you rotate by hand, run `npx environment-manager record production deploy-key` afterwards to restart the clock; `sync` and `rotate` warn about any that are overdue. After those warnings they list the 1Password service accounts that a rotation replaced and that are still valid; see [Superseded accounts](#superseded-accounts).
 
 The rotation history is kept on each machine, outside the repository: in `~/Library/Application Support/environment-manager/` on macOS and `~/.local/state/environment-manager/` elsewhere. The record of the service accounts that rotations created, `service-accounts.json`, is kept beside it.
 

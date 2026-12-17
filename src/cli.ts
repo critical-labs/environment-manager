@@ -6,7 +6,7 @@ import { loadManifest, parseRotationConfig, readRotationConfig } from './manifes
 import { reconcileOidcClients, type OidcReconcileResult } from './reconcile-oidc.js'
 import { reconcileGitHubSecrets, defaultReadOpField as readOpField, type GitHubReconcileResult } from './reconcile-github.js'
 import { computeRender, writeEnvFile, type RenderResult } from './render.js'
-import { rotateDatabase, rotateSecret, rotatesSecret } from './rotate.js'
+import { rotateDatabase, rotateSecret, rotatesSecret, rotatesUnattended } from './rotate.js'
 import { confirmRotation, confirmationRefusal, formatRotationPlan, planRotation } from './confirm-rotation.js'
 import {
   clearPreviousClientSecret, clearPreviousCommand, clearPreviousTarget, findIdpClientSecret, keptPreviousNote,
@@ -484,7 +484,9 @@ async function runRotate(root: string, env: string, opts: {
     // A database with no branch for this environment is never due: it has no
     // history here only because it is never rotated here.
     dbs = selectDue(dbs.filter((db) => neonBranchId(db, env) !== undefined), state, new Date(), key)
-    secrets = selectDue(secrets.filter((s) => rotatesSecret(s, env)), state, new Date(), key)
+    // A github-pat is left out too: the tool cannot rotate it, and a scheduled
+    // run that attempted one failed every day. Its overdue warning below stays.
+    secrets = selectDue(secrets.filter((s) => rotatesUnattended(s, env)), state, new Date(), key)
     printStalenessWarnings(checkStaleness(rotationConfig.secrets, env, root))
     printSupersededAccounts(root, env)
     if (dbs.length === 0 && secrets.length === 0) {
